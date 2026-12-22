@@ -21,16 +21,21 @@ XBOX 360 독점 게임인 `나의 신부 ~당신만의 새 신부~`의 한글패
 
 ## 패치 방법
 * 프로그램을 실행시킵니다.
-* 원본 ISO를 각각 드래그 & 드롭 합니다.
-  * DLC를 보유한 경우 DLC가 들어있는 폴더도 드래그 & 드롭 합니다.
+* 원본 게임을 드래그 & 드롭 합니다. (클릭해서 파일을 고를 수도 있습니다)
+  * ISO 파일, XEX 폴더(`default.xex`가 들어 있는 폴더), GOD 폴더를 지원합니다.
+  * DLC를 보유한 경우 DLC가 들어 있는 폴더도 드래그 & 드롭 합니다.
+* 출력 형식(ISO / GOD / XEX)을 선택합니다. 여러 개를 함께 선택할 수 있습니다.
 * [한글 패치] 버튼을 눌러 패치를 진행 합니다.
-* 패치된 iso 파일은 _repacked 이름이 추가되어 원본 iso와 같은 경로에 저장됩니다.
-  * 개발자 모드 활성시에는 _repacked_debug 이름이 추가됩니다.
-  * DLC 폴더는 _repacked 이름이 추가되어 원본 폴더와 같은 경로에 저장됩니다.
+* 결과물은 원본과 같은 경로에 저장됩니다.
+  * ISO: `_repacked` 이름이 추가된 iso 파일
+  * GOD: `_GOD` 이름이 추가된 폴더
+  * XEX: `_XEX` 이름이 추가된 폴더
+  * DLC: `_repacked` 이름이 추가된 폴더 (안의 폴더 구조는 원본과 같습니다)
+  * 개발자 모드를 선택하면 이름 뒤에 `_debug`가 추가됩니다.
 
 ## 요구사항
 * Windows 10 이상
-* 정품 게임 ISO
+* 정품 게임 (ISO / XEX 폴더 / GOD)
 
 ## 다운로드
 **[릴리즈 페이지](../../releases)** 에서 다운로드하세요.
@@ -63,6 +68,12 @@ Copyright (c) 2026 Gideon
 
 ### Third-Party Software
 
+| 구성요소 | 용도 | 라이선스 |
+|---|---|---|
+| [extract-xiso](https://github.com/XboxDev/extract-xiso) | ISO 해제·재생성 | BSD License |
+| [iso2god-rs](https://github.com/iliazeus/iso2god-rs) | GOD 변환 | MIT License |
+| XexTool v6.3 | XEX 처리 | xorloser |
+
 This product includes software developed by in <in@fishtank.com>.
 
-자세한 내용은 'docs/THIRD_PARTY_NOTICES' 디렉터리를 참고해 주세요.
+자세한 내용은 `docs/THIRD_PARTY_NOTICES.txt` 파일을 참고해 주세요.

@@ -10,6 +10,10 @@
     <Prefer32Bit>false</Prefer32Bit>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <EnableDefaultEmbeddedResourceItems>false</EnableDefaultEmbeddedResourceItems>
+    <EnableDefaultNoneItems>false</EnableDefaultNoneItems>
+    <ApplicationIcon>Resources\app.ico</ApplicationIcon>
     <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
   </PropertyGroup>
 
@@ -19,9 +23,36 @@
     <Reference Include="System.Web.Extensions" />
   </ItemGroup>
 
-  <!-- Assets are produced by tools/export_patcher_assets.py (not in git) and copied next to the exe. -->
+  <ItemGroup>
+    <Compile Include="src\**\*.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+    <None Include="App.config" />
+    <EmbeddedResource Include="Resources\brand-icon.png">
+      <LogicalName>OreNoYomeKoreanPatcher.BrandIcon.png</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+
+  <!-- Assets are produced by tools/export_patcher_assets.py (not in git) and copied next to the exe.
+       사용방법.txt lives only in bin\Release and is not part of the project. -->
   <ItemGroup>
     <None Include="Assets\**\*" CopyToOutputDirectory="PreserveNewest" LinkBase="Assets" />
+    <None Include="LICENSE" CopyToOutputDirectory="PreserveNewest" Link="docs\LICENSE.txt" />
+    <None Include="docs\THIRD_PARTY_NOTICES.txt" CopyToOutputDirectory="PreserveNewest" Link="docs\THIRD_PARTY_NOTICES.txt" />
   </ItemGroup>
+
+  <!-- 패치 데이터 버전(Assets\manifest.json의 version = 빌드 스크립트가 만든 날짜 yyMMdd)을 버전으로 넣는다.
+       화면 제목 옆에 "v" + 이 값으로 표시되어 타이틀 크레딧 날짜와 같아진다. manifest가 없으면 오늘 날짜. -->
+  <Target Name="GenerateBuildVersion" BeforeTargets="BeforeBuild">
+    <PropertyGroup>
+      <ManifestPath>$(MSBuildProjectDirectory)\Assets\manifest.json</ManifestPath>
+      <BuildVersionDate Condition="Exists('$(ManifestPath)')">$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(ManifestPath)')), '"version":\s*"(\d{6})"').Groups[1].Value)</BuildVersionDate>
+      <BuildVersionDate Condition="'$(BuildVersionDate)' == ''">$([System.DateTime]::Now.ToString('yyMMdd'))</BuildVersionDate>
+      <BuildVersionFile>$(IntermediateOutputPath)BuildVersion.cs</BuildVersionFile>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(BuildVersionFile)" Lines="[assembly: System.Reflection.AssemblyInformationalVersion(&quot;$(BuildVersionDate)&quot;)]" Overwrite="true" />
+    <ItemGroup>
+      <Compile Include="$(BuildVersionFile)" />
+    </ItemGroup>
+  </Target>
 
 </Project>

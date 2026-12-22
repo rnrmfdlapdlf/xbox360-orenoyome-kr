@@ -23,7 +23,9 @@ namespace OreNoYomeKoreanPatcher
 
         /// <summary>
         /// Test mode without the window:
-        ///   OreNoYomeKoreanPatcher.exe --iso &lt;iso&gt; [--dlc &lt;folder&gt;] [--skip-intro] [--debug] [--keep-work] [--log &lt;file&gt;]
+        ///   OreNoYomeKoreanPatcher.exe [--game &lt;ISO / XEX 폴더 / GOD&gt;] [--dlc &lt;folder&gt;] [--out iso,god,xex]
+        ///                              [--skip-intro] [--debug] [--keep-work] [--log &lt;file&gt;]
+        /// (--iso is the same as --game; the default output is iso)
         /// </summary>
         private static int RunCommandLine(string[] args)
         {
@@ -33,7 +35,22 @@ namespace OreNoYomeKoreanPatcher
             {
                 switch (args[i])
                 {
-                    case "--iso": options.IsoPath = args[++i]; break;
+                    case "--iso":
+                    case "--game":
+                        options.Source = GameSource.TryDetect(args[++i]);
+                        if (options.Source == null)
+                        {
+                            Console.Error.WriteLine("ISO 파일, XEX 폴더 또는 GOD가 아닙니다: " + args[i]);
+                            return 2;
+                        }
+
+                        break;
+                    case "--out":
+                        string formats = "," + args[++i].ToLowerInvariant() + ",";
+                        options.OutputIso = formats.Contains(",iso,");
+                        options.OutputGod = formats.Contains(",god,");
+                        options.OutputXex = formats.Contains(",xex,");
+                        break;
                     case "--dlc": options.DlcFolder = args[++i]; break;
                     case "--skip-intro": options.IntroSkip = true; break;
                     case "--debug": options.DeveloperMode = true; break;
@@ -58,7 +75,7 @@ namespace OreNoYomeKoreanPatcher
                         writer.Flush();
                     }
                 });
-                PatchJob.Run(options, log);
+                PatchEngine.Run(options, log);
                 return 0;
             }
             catch (Exception ex)

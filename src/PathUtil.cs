@@ -1,7 +1,5 @@
 using System;
-using System.Diagnostics;
 using System.IO;
-using System.Text;
 
 namespace OreNoYomeKoreanPatcher
 {
@@ -14,7 +12,7 @@ namespace OreNoYomeKoreanPatcher
                 return desired;
             }
 
-            for (int i = 1; i < 1000; i++)
+            for (int i = 2; i < 1000; i++)
             {
                 string candidate = desired + "_" + i;
                 if (!Directory.Exists(candidate) && !File.Exists(candidate))
@@ -36,7 +34,7 @@ namespace OreNoYomeKoreanPatcher
             string dir = Path.GetDirectoryName(desired);
             string name = Path.GetFileNameWithoutExtension(desired);
             string ext = Path.GetExtension(desired);
-            for (int i = 1; i < 1000; i++)
+            for (int i = 2; i < 1000; i++)
             {
                 string candidate = Path.Combine(dir, name + "_" + i + ext);
                 if (!File.Exists(candidate) && !Directory.Exists(candidate))
@@ -76,6 +74,31 @@ namespace OreNoYomeKoreanPatcher
             Directory.Delete(dir.FullName, true);
         }
 
+        /// <summary>Deletes an output folder this run created (used when the run fails).</summary>
+        public static void DeleteOutputDirectory(string directory)
+        {
+            if (directory != null && Directory.Exists(directory))
+            {
+                EnsureNoReparsePoints(directory);
+                Directory.Delete(directory, true);
+            }
+        }
+
+        /// <summary>Copies a folder tree (XEX folder input -> work folder). The source is only read.</summary>
+        public static void CopyDirectory(string sourceDirectory, string destinationDirectory)
+        {
+            Directory.CreateDirectory(destinationDirectory);
+            foreach (string file in Directory.GetFiles(sourceDirectory))
+            {
+                File.Copy(file, Path.Combine(destinationDirectory, Path.GetFileName(file)));
+            }
+
+            foreach (string directory in Directory.GetDirectories(sourceDirectory))
+            {
+                CopyDirectory(directory, Path.Combine(destinationDirectory, Path.GetFileName(directory)));
+            }
+        }
+
         private static void EnsureNoReparsePoints(string path)
         {
             if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
@@ -96,56 +119,6 @@ namespace OreNoYomeKoreanPatcher
                     EnsureNoReparsePoints(entry);
                 }
             }
-        }
-    }
-
-    internal static class ExternalToolRunner
-    {
-        public static string Run(string fileName, string arguments, string workingDirectory, string displayName)
-        {
-            ProcessStartInfo startInfo = new ProcessStartInfo();
-            startInfo.FileName = fileName;
-            startInfo.Arguments = arguments;
-            startInfo.WorkingDirectory = workingDirectory;
-            startInfo.UseShellExecute = false;
-            startInfo.CreateNoWindow = true;
-            startInfo.RedirectStandardOutput = true;
-            startInfo.RedirectStandardError = true;
-
-            StringBuilder output = new StringBuilder();
-            using (Process process = new Process())
-            {
-                process.StartInfo = startInfo;
-                process.OutputDataReceived += delegate(object s, DataReceivedEventArgs e) { if (e.Data != null) { lock (output) { output.AppendLine(e.Data); } } };
-                process.ErrorDataReceived += delegate(object s, DataReceivedEventArgs e) { if (e.Data != null) { lock (output) { output.AppendLine(e.Data); } } };
-                process.Start();
-                process.BeginOutputReadLine();
-                process.BeginErrorReadLine();
-                process.WaitForExit();
-
-                if (process.ExitCode != 0)
-                {
-                    string message = output.ToString().Trim();
-                    if (message.Length > 600)
-                    {
-                        message = message.Substring(message.Length - 600);
-                    }
-
-                    if (message.Length == 0)
-                    {
-                        message = "exit code " + process.ExitCode;
-                    }
-
-                    throw new InvalidOperationException(displayName + " 실행 실패: " + message);
-                }
-            }
-
-            return output.ToString();
-        }
-
-        public static string Quote(string value)
-        {
-            return "\"" + value.Replace("\"", "\\\"") + "\"";
         }
     }
 }
