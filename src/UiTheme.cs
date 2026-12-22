@@ -8,7 +8,7 @@ using System.Windows.Forms;
 namespace OreNoYomeKoreanPatcher
 {
     // 배포 페이지(https://rnrmfdlapdlf.github.io/xbox360-orenoyome-kr/)와 같은 느낌의 색과 글꼴.
-    // 분홍 바탕 + 흰 상단 막대와 레이스 + 금색 액자 카드 + 금색 게임 버튼 + 갈색·와인색 글씨.
+    // 분홍 바탕 + 흰 상단 막대와 레이스 + 금색 액자 카드 + 분홍 제목 띠 + 6각형 금색 버튼 + 갈색·와인색 글씨.
     // 페이지는 게임 UI 텍스처를 쓰지만, 패처는 게임 데이터를 넣지 않으므로 같은 모양을 코드로 그린다.
     internal static class UiTheme
     {
@@ -34,10 +34,10 @@ namespace OreNoYomeKoreanPatcher
         public static readonly Color GoldOutline = Color.FromArgb(182, 89, 14);
         public static readonly Color GoldTop = Color.FromArgb(252, 222, 150);
         public static readonly Color GoldMiddle = Color.FromArgb(243, 197, 101);
-        public static readonly Color GoldBottom = Color.FromArgb(241, 183, 64);
-        public static readonly Color GoldHighlight = Color.FromArgb(255, 238, 196);
-        public static readonly Color CapTop = Color.FromArgb(214, 140, 66);
-        public static readonly Color CapBottom = Color.FromArgb(160, 78, 24);
+        public static readonly Color GoldEdgeLight = Color.FromArgb(210, 148, 97);
+        public static readonly Color ButtonCream = Color.FromArgb(255, 236, 200);
+        public static readonly Color PillTop = Color.FromArgb(240, 162, 186);             // 카드 제목 띠
+        public static readonly Color PillBottom = Color.FromArgb(226, 122, 154);
         public static readonly Color Ornament = Color.FromArgb(95, 37, 16);
         public static readonly Color FrameDark = Color.FromArgb(150, 88, 30);
         public static readonly Color FrameLight = Color.FromArgb(255, 231, 176);
@@ -122,92 +122,135 @@ namespace OreNoYomeKoreanPatcher
             return Mix(color, Color.FromArgb(l, l, l), 0.75F);
         }
 
-        // 게임 금색 버튼: 양 끝은 갈색 장식 칸 + 꽃무늬, 가운데는 금색, 테두리는 짙은 주황 갈색.
-        // 글자는 가운데 칸(반환값)에 쓴다.
-        public static RectangleF DrawGoldCapsule(Graphics g, RectangleF body, bool enabled, float brighten)
-        {
-            float radius = Math.Min(10F, body.Height / 3.2F);
-            float cap = Math.Min(body.Height * 0.58F, body.Width / 6F);
+        // 배포 페이지의 다운로드 버튼(btn-gold): 양 끝이 뾰족한 6각형, 끝마다 고리와 꽃 장식.
+        // 원본 그림의 높이(50)를 기준으로 좌표를 잡고 body 높이에 맞춰 늘린다. 가운데 금색 판만 너비에 따라 길어진다.
+        public const float ButtonUnits = 50F;
 
+        public static PointF[] HexagonPoints(float width)
+        {
+            return new[]
+            {
+                new PointF(22F, 0F), new PointF(width - 22F, 0F), new PointF(width - 10F, 13F), new PointF(width - 10F, 37F),
+                new PointF(width - 22F, 50F), new PointF(22F, 50F), new PointF(10F, 37F), new PointF(10F, 13F)
+            };
+        }
+
+        public static void DrawHexagonButton(Graphics g, RectangleF body, bool enabled, float brighten, bool shadow, bool focused)
+        {
+            float scale = body.Height / ButtonUnits;
+            float width = body.Width / scale;
+
+            // 쓸 수 없을 때는 회색으로 죽이지 않고 바탕 분홍에 섞어 옅게 보인다.
             Func<Color, Color> tone = delegate(Color c)
             {
                 if (!enabled)
                 {
-                    return Gray(c);
+                    return Mix(c, PageBackground, 0.55F);
                 }
 
                 return brighten > 0F ? Mix(c, Color.White, brighten) : c;
             };
 
-            using (GraphicsPath outer = RoundedRectangle(body, radius))
+            GraphicsState state = g.Save();
+            g.TranslateTransform(body.Left, body.Top);
+            g.ScaleTransform(scale, scale);
+
+            PointF[] outline = HexagonPoints(width);
+            if (shadow)
             {
-                // 금색 바탕
-                using (LinearGradientBrush fill = new LinearGradientBrush(body, tone(GoldTop), tone(GoldBottom), LinearGradientMode.Vertical))
+                GraphicsState flat = g.Save();
+                g.TranslateTransform(0F, 3F);
+                using (SolidBrush brush = new SolidBrush(Color.FromArgb(60, 160, 64, 96)))
                 {
-                    ColorBlend blend = new ColorBlend(3);
-                    blend.Colors = new[] { tone(GoldTop), tone(GoldMiddle), tone(GoldBottom) };
-                    blend.Positions = new[] { 0F, 0.45F, 1F };
-                    fill.InterpolationColors = blend;
-                    g.FillPath(fill, outer);
+                    g.FillPolygon(brush, outline);
                 }
 
-                // 양 끝 장식 칸
-                Region old = g.Clip;
-                g.SetClip(outer, CombineMode.Intersect);
-                RectangleF left = new RectangleF(body.Left, body.Top, cap, body.Height);
-                RectangleF right = new RectangleF(body.Right - cap, body.Top, cap, body.Height);
-                using (LinearGradientBrush capFill = new LinearGradientBrush(body, tone(CapTop), tone(CapBottom), LinearGradientMode.Vertical))
+                g.Restore(flat);
+            }
+
+            using (SolidBrush frame = new SolidBrush(tone(GoldOutline)))
+            {
+                g.FillPolygon(frame, outline);
+            }
+
+            using (Pen line = new Pen(tone(GoldEdgeLight), 1F))
+            {
+                g.DrawLine(line, 26F, 1.6F, width - 26F, 1.6F);
+                g.DrawLine(line, 26F, 48.4F, width - 26F, 48.4F);
+            }
+
+            // 가운데 금색 판
+            PointF[] plate =
+            {
+                new PointF(50F, 5F), new PointF(width - 50F, 5F), new PointF(width - 37.5F, 12.5F), new PointF(width - 39F, 25F),
+                new PointF(width - 37.5F, 37.5F), new PointF(width - 50F, 45F), new PointF(50F, 45F), new PointF(37.5F, 37.5F),
+                new PointF(39F, 25F), new PointF(37.5F, 12.5F)
+            };
+            using (LinearGradientBrush gold = new LinearGradientBrush(new RectangleF(0F, 4F, width, 42F), tone(GoldTop), tone(GoldMiddle), LinearGradientMode.Vertical))
+            using (Pen edge = new Pen(tone(ButtonCream), 1.8F))
+            {
+                g.FillPolygon(gold, plate);
+                g.DrawPolygon(edge, plate);
+            }
+
+            if (focused)
+            {
+                using (Pen focus = new Pen(Accent, 1.6F))
                 {
-                    g.FillRectangle(capFill, left);
-                    g.FillRectangle(capFill, right);
-                }
-
-                using (Pen seam = new Pen(tone(GoldOutline), 1.5F))
-                {
-                    g.DrawLine(seam, left.Right, body.Top, left.Right, body.Bottom);
-                    g.DrawLine(seam, right.Left, body.Top, right.Left, body.Bottom);
-                }
-
-                // 금색 칸 윗부분의 빛
-                using (Pen shine = new Pen(Color.FromArgb(enabled ? 170 : 90, tone(GoldHighlight)), 2F))
-                {
-                    float y = body.Top + 3.5F;
-                    g.DrawLine(shine, left.Right + 4F, y, right.Left - 4F, y);
-                }
-
-                g.Clip = old;
-
-                DrawFlower(g, new PointF(left.Left + cap / 2F + 1F, body.Top + body.Height / 2F), Math.Min(cap * 0.36F, body.Height * 0.2F), tone(Ornament), tone(Cream));
-                DrawFlower(g, new PointF(right.Left + cap / 2F - 1F, body.Top + body.Height / 2F), Math.Min(cap * 0.36F, body.Height * 0.2F), tone(Ornament), tone(Cream));
-
-                using (Pen border = new Pen(tone(GoldOutline), 2.5F))
-                {
-                    g.DrawPath(border, outer);
+                    focus.DashStyle = DashStyle.Dot;
+                    g.DrawRectangle(focus, 46F, 8.5F, width - 92F, 33F);
                 }
             }
 
-            return new RectangleF(body.Left + cap, body.Top, body.Width - cap * 2F, body.Height);
+            DrawButtonEnd(g, tone);
+            g.TranslateTransform(width, 0F);
+            g.ScaleTransform(-1F, 1F);
+            DrawButtonEnd(g, tone);
+            g.Restore(state);
         }
 
-        // 다섯 잎 꽃 장식.
-        public static void DrawFlower(Graphics g, PointF center, float radius, Color petal, Color heart)
+        // 6각형 버튼의 왼쪽 끝 장식. 오른쪽은 좌우를 뒤집어 그린다.
+        private static void DrawButtonEnd(Graphics g, Func<Color, Color> tone)
         {
-            float petalRadius = radius * 0.48F;
-            using (SolidBrush petals = new SolidBrush(petal))
+            using (Pen ring = new Pen(tone(GoldOutline), 2.6F))
             {
-                for (int i = 0; i < 5; i++)
-                {
-                    double angle = -Math.PI / 2 + i * 2 * Math.PI / 5;
-                    float x = center.X + (float)Math.Cos(angle) * radius * 0.55F;
-                    float y = center.Y + (float)Math.Sin(angle) * radius * 0.55F;
-                    g.FillEllipse(petals, x - petalRadius, y - petalRadius, petalRadius * 2F, petalRadius * 2F);
-                }
+                g.DrawEllipse(ring, 6.3F, 14.3F, 7F, 7F);
+                g.DrawEllipse(ring, 6.3F, 28.7F, 7F, 7F);
+                g.DrawEllipse(ring, 1.5F, 20.7F, 11F, 8.6F);
             }
 
-            using (SolidBrush middle = new SolidBrush(heart))
+            using (Pen slit = new Pen(tone(ButtonCream), 2.8F))
             {
-                float r = radius * 0.28F;
-                g.FillEllipse(middle, center.X - r, center.Y - r, r * 2F, r * 2F);
+                slit.StartCap = LineCap.Round;
+                slit.EndCap = LineCap.Round;
+                g.DrawLine(slit, 16F, 13.5F, 24.5F, 6F);
+                g.DrawLine(slit, 16F, 36.5F, 24.5F, 44F);
+                g.DrawLine(slit, 35F, 9F, 42F, 6.2F);
+                g.DrawLine(slit, 35F, 41F, 42F, 43.8F);
+            }
+
+            using (SolidBrush cream = new SolidBrush(tone(ButtonCream)))
+            {
+                g.FillPie(cream, 11F, 12F, 25F, 26F, -90F, 180F);
+            }
+
+            DrawSixPetals(g, 23F, 25F, 10F, 5.8F, tone(Ornament));
+            DrawSixPetals(g, 48.5F, 17F, 4.6F, 2.6F, tone(ButtonCream));
+        }
+
+        private static void DrawSixPetals(Graphics g, float x, float y, float radius, float thickness, Color color)
+        {
+            using (Pen petal = new Pen(color, thickness))
+            {
+                petal.StartCap = LineCap.Round;
+                petal.EndCap = LineCap.Round;
+                for (int i = 0; i < 3; i++)
+                {
+                    double angle = Math.PI / 2 + i * Math.PI / 3;
+                    float dx = (float)Math.Cos(angle) * radius;
+                    float dy = (float)Math.Sin(angle) * radius;
+                    g.DrawLine(petal, x - dx, y - dy, x + dx, y + dy);
+                }
             }
         }
 
@@ -397,7 +440,7 @@ namespace OreNoYomeKoreanPatcher
         }
     }
 
-    // 카드 머리에 붙는 금색 이름판 (배포 페이지 nameplate).
+    // 카드 머리에 붙는 분홍색 띠 제목.
     internal sealed class PillLabel : Control
     {
         public PillLabel(string text)
@@ -405,9 +448,9 @@ namespace OreNoYomeKoreanPatcher
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.UserPaint, true);
             Text = text;
             Font = UiTheme.TitleFont(12F);
-            ForeColor = UiTheme.Brown;
+            ForeColor = Color.White;
             BackColor = UiTheme.CardBackground;
-            Height = 36;
+            Height = 34;
             Dock = DockStyle.Top;
         }
 
@@ -416,12 +459,17 @@ namespace OreNoYomeKoreanPatcher
             e.Graphics.Clear(BackColor);
             UiTheme.PrepareGraphics(e.Graphics);
 
-            RectangleF bounds = new RectangleF(1F, 1F, Width - 3F, Height - 3F);
-            RectangleF textBounds = UiTheme.DrawGoldCapsule(e.Graphics, bounds, true, 0F);
+            RectangleF bounds = new RectangleF(0F, 0F, Width - 1F, Height - 1F);
+            using (GraphicsPath path = UiTheme.RoundedRectangle(bounds, 8F))
+            using (LinearGradientBrush brush = new LinearGradientBrush(bounds, UiTheme.PillTop, UiTheme.PillBottom, LinearGradientMode.Vertical))
+            {
+                e.Graphics.FillPath(brush, path);
+            }
+
             using (StringFormat format = CreateCenteredFormat())
             using (SolidBrush textBrush = new SolidBrush(ForeColor))
             {
-                e.Graphics.DrawString(Text, Font, textBrush, textBounds, format);
+                e.Graphics.DrawString(Text, Font, textBrush, bounds, format);
             }
         }
 
@@ -444,13 +492,13 @@ namespace OreNoYomeKoreanPatcher
         Y
     }
 
-    // 게임 금색 버튼 + 엑스박스 컨트롤러 버튼 배지 (배포 페이지 btn-gold, btn-b).
+    // 배지가 없으면 6각형 금색 버튼(배포 페이지 btn-gold), 있으면 배지 + 흰 테두리 글자만(btn-b) 그린다.
     internal sealed class XboxButton : Control
     {
         private bool hovering;
         private bool pressing;
 
-        public XboxButton(string text, XboxButtonBadge badge, float fontSize)
+        public XboxButton(string text, XboxButtonBadge? badge, float fontSize)
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.UserPaint | ControlStyles.Selectable, true);
             Text = text;
@@ -461,10 +509,7 @@ namespace OreNoYomeKoreanPatcher
             TabStop = true;
         }
 
-        public XboxButtonBadge Badge { get; set; }
-
-        // true: 배지 + 흰 테두리 글자만 그린다 (배포 페이지 상단의 "B 다른 게임 보기" 같은 안내 버튼).
-        public bool Plain { get; set; }
+        public XboxButtonBadge? Badge { get; private set; }
 
         protected override void OnMouseEnter(EventArgs e)
         {
@@ -533,55 +578,21 @@ namespace OreNoYomeKoreanPatcher
             e.Graphics.Clear(outside);
             UiTheme.PrepareGraphics(e.Graphics);
 
-            if (Plain)
+            if (Badge.HasValue)
             {
                 PaintPlain(e.Graphics);
                 return;
             }
 
-            const float shadowDepth = 3F;
-            float lift = hovering && !pressing && Enabled ? 0F : 1F;
-            RectangleF body = new RectangleF(1.5F, lift + 0.5F, Width - 4F, Height - 3F - shadowDepth);
+            bool lifted = hovering && !pressing && Enabled;
+            RectangleF body = new RectangleF(1F, lifted ? 0.5F : 2F, Width - 3F, Height - 6F);
+            UiTheme.DrawHexagonButton(e.Graphics, body, Enabled, lifted ? 0.12F : 0F, Enabled && !pressing, Focused && Enabled);
 
-            if (Enabled && !pressing)
-            {
-                RectangleF shadow = body;
-                shadow.Offset(0F, shadowDepth);
-                using (GraphicsPath shadowPath = UiTheme.RoundedRectangle(shadow, Math.Min(10F, body.Height / 3.2F)))
-                using (SolidBrush shadowBrush = new SolidBrush(Color.FromArgb(60, 160, 64, 96)))
-                {
-                    e.Graphics.FillPath(shadowBrush, shadowPath);
-                }
-            }
-
-            float brighten = hovering && Enabled ? 0.12F : 0F;
-            RectangleF middle = UiTheme.DrawGoldCapsule(e.Graphics, body, Enabled, brighten);
-
-            if (Focused && Enabled)
-            {
-                using (GraphicsPath ring = UiTheme.RoundedRectangle(RectangleF.Inflate(body, -4F, -4F), Math.Min(8F, body.Height / 4F)))
-                using (Pen focus = new Pen(UiTheme.Accent, 2F))
-                {
-                    focus.DashStyle = DashStyle.Dot;
-                    e.Graphics.DrawPath(focus, ring);
-                }
-            }
-
-            // 배지 + 글자를 가운데 칸 안에서 한 덩어리로 가운데 정렬한다.
-            float badgeSize = Math.Min(body.Height * 0.62F, 34F);
-            SizeF textSize = e.Graphics.MeasureString(Text, Font);
-            float gap = 7F;
-            float total = badgeSize + gap + textSize.Width;
-            float left = middle.Left + Math.Max(4F, (middle.Width - total) / 2F);
-            RectangleF badgeBounds = new RectangleF(left, middle.Top + (middle.Height - badgeSize) / 2F, badgeSize, badgeSize);
-            DrawBadge(e.Graphics, badgeBounds, Badge, Enabled);
-
-            RectangleF textBounds = new RectangleF(badgeBounds.Right + gap, middle.Top, middle.Right - badgeBounds.Right - gap - 2F, middle.Height);
             using (StringFormat format = PillLabel.CreateCenteredFormat())
-            using (SolidBrush textBrush = new SolidBrush(Enabled ? ForeColor : UiTheme.Gray(ForeColor)))
+            using (SolidBrush textBrush = new SolidBrush(Enabled ? ForeColor : UiTheme.Mix(ForeColor, UiTheme.PageBackground, 0.4F)))
             {
-                format.Alignment = StringAlignment.Near;
-                e.Graphics.DrawString(Text, Font, textBrush, textBounds, format);
+                body.Offset(0F, 1.5F);   // 글꼴의 위아래 여백 차이만큼 내려 눈으로 보는 가운데에 맞춘다.
+                e.Graphics.DrawString(Text, Font, textBrush, body, format);
             }
         }
 
@@ -590,7 +601,7 @@ namespace OreNoYomeKoreanPatcher
             float lift = hovering && Enabled && !pressing ? -1.5F : 0F;
             float badgeSize = Math.Min(Height - 6F, 32F);
             RectangleF badgeBounds = new RectangleF(2F, (Height - badgeSize) / 2F + lift, badgeSize, badgeSize);
-            DrawBadge(g, badgeBounds, Badge, Enabled);
+            DrawBadge(g, badgeBounds, Badge.Value, Enabled);
 
             RectangleF textBounds = new RectangleF(badgeBounds.Right + 7F, lift, Width - badgeBounds.Right - 9F, Height);
             using (StringFormat format = PillLabel.CreateCenteredFormat())

@@ -82,7 +82,7 @@ namespace OreNoYomeKoreanPatcher
             string workRoot = PathUtil.AvailableDirectory(Path.Combine(outputDirectory, workName));
             string extractRoot = Path.Combine(workRoot, "xiso_root");
 
-            // ISO는 선택했을 때만 원본 옆에 남긴다. GOD만 만들 때는 작업 폴더 안에 임시로 만들고 함께 지운다.
+            // ISO는 선택했을 때만 원본 옆에 남긴다. XEX 폴더로 GOD만 만들 때는 작업 폴더 안에 임시로 만들고 함께 지운다.
             string isoPath = options.OutputIso
                 ? PathUtil.AvailableFile(Path.Combine(outputDirectory, baseName + "_repacked" + debug + ".iso"))
                 : Path.Combine(workRoot, baseName + "_repacked.iso");
@@ -97,7 +97,9 @@ namespace OreNoYomeKoreanPatcher
             try
             {
                 Directory.CreateDirectory(extractRoot);
-                string gameRoot = PrepareGame(source, assets, workRoot, extractRoot, log);
+                string godImage = Path.Combine(workRoot, "god_image.iso");
+                string originalImage = source.Kind == GameSourceKind.God ? Path.Combine(workRoot, "source_from_god.iso") : source.Path;
+                string gameRoot = PrepareGame(source, assets, workRoot, extractRoot, originalImage, options.OutputGod, log);
                 string union = Path.Combine(gameRoot, "rom_root", "UNION");
                 string tables = Path.Combine(gameRoot, "rom_root", "Table");
 
@@ -113,7 +115,10 @@ namespace OreNoYomeKoreanPatcher
                 log.Stage(62, "이미지 패치 중...");
                 ImagePatcher.Apply(union, assets, log);
 
-                if (options.OutputIso || options.OutputGod)
+                // GOD는 원본 이미지에서 앞쪽 채움 데이터를 빼고 바뀐 파일만 덮어써서 만든다(XdvdfsImage 참고).
+                // XEX 폴더에는 원본 이미지가 없으므로 exiso로 만든 이미지를 쓴다.
+                bool godFromOriginal = source.Kind != GameSourceKind.XexFolder;
+                if (options.OutputIso || (options.OutputGod && !godFromOriginal))
                 {
                     log.Stage(70, "ISO 생성 중... (몇 분 걸릴 수 있습니다)");
                     ExternalToolRunner.RunBundled(assets, "exiso.exe",
@@ -132,10 +137,27 @@ namespace OreNoYomeKoreanPatcher
 
                 if (options.OutputGod)
                 {
-                    log.Stage(82, "GOD 생성 중... (몇 분 걸릴 수 있습니다)");
+                    if (godFromOriginal)
+                    {
+                        log.Stage(78, "GOD용 이미지 준비 중... (몇 분 걸릴 수 있습니다)");
+                        long removed = XdvdfsImage.CopyWithoutPadding(originalImage, godImage);
+                        log.Info(String.Format("앞쪽 채움 데이터 {0:N0}MB를 뺐습니다.", removed / 1000000));
+                        if (source.Kind == GameSourceKind.God)
+                        {
+                            File.Delete(originalImage);   // GOD에서 복원한 임시 이미지
+                        }
+
+                        int changed = XdvdfsImage.ApplyFolder(godImage, gameRoot);
+                        log.Info(String.Format("원본 이미지에 바뀐 파일 {0}개를 덮어썼습니다.", changed));
+                    }
+
+                    log.Stage(84, "GOD 생성 중... (몇 분 걸릴 수 있습니다)");
+                    string gameTitle = XexTitle.Read(Path.Combine(gameRoot, "default.xex"));
+                    log.Info("게임 이름: " + gameTitle);
                     Directory.CreateDirectory(godDirectory);
                     ExternalToolRunner.RunBundled(assets, "iso2god.exe",
-                        ExternalToolRunner.Quote(isoPath) + " " + ExternalToolRunner.Quote(godDirectory), workRoot);
+                        "--game-title " + ExternalToolRunner.Quote(gameTitle) + " "
+                        + ExternalToolRunner.Quote(godFromOriginal ? godImage : isoPath) + " " + ExternalToolRunner.Quote(godDirectory), workRoot);
                     if (Directory.GetFiles(godDirectory, "*", SearchOption.AllDirectories).Length == 0)
                     {
                         throw new InvalidOperationException("GOD 변환 결과가 비어 있습니다.");
@@ -182,8 +204,11 @@ namespace OreNoYomeKoreanPatcher
             }
         }
 
-        /// <summary>Puts the original game into the work folder (the original is only read) and returns the folder with default.xex.</summary>
-        private static string PrepareGame(GameSource source, PatchAssets assets, string workRoot, string extractRoot, PatchLog log)
+        /// <summary>
+        /// Puts the original game into the work folder (the original is only read) and returns the folder with default.xex.
+        /// A GOD is first restored to <paramref name="originalImage"/>; it is kept when a GOD will be made from it.
+        /// </summary>
+        private static string PrepareGame(GameSource source, PatchAssets assets, string workRoot, string extractRoot, string originalImage, bool keepImage, PatchLog log)
         {
             switch (source.Kind)
             {
@@ -194,13 +219,16 @@ namespace OreNoYomeKoreanPatcher
 
                 case GameSourceKind.God:
                     log.Stage(5, "원본 GOD를 ISO로 복원 중... (몇 분 걸릴 수 있습니다)");
-                    string godIso = Path.Combine(workRoot, "source_from_god.iso");
-                    GodImageReader.WriteIso(source.GodDataDirectory, godIso, delegate(int done, int total)
+                    GodImageReader.WriteIso(source.GodDataDirectory, originalImage, delegate(int done, int total)
                     {
                         log.Stage(5 + 10 * done / total, String.Format("GOD 데이터 읽는 중... ({0}/{1})", done, total));
                     });
-                    ExtractIso(assets, godIso, workRoot, extractRoot, log);
-                    File.Delete(godIso);
+                    ExtractIso(assets, originalImage, workRoot, extractRoot, log);
+                    if (!keepImage)
+                    {
+                        File.Delete(originalImage);
+                    }
+
                     break;
 
                 default:
@@ -237,7 +265,7 @@ namespace OreNoYomeKoreanPatcher
             throw new InvalidDataException("원본 게임에서 default.xex를 찾지 못했습니다. 이 게임의 원본인지 확인해 주세요.");
         }
 
-        /// <summary>Work folder (~3GB) + temporary ISO of a GOD input + each output (~2GB) must fit on the output drive.</summary>
+        /// <summary>Work folder (~3GB) + temporary images + each output (~2GB, rounded up) must fit on the output drive.</summary>
         private static void CheckFreeSpace(GameSource source, PatchOptions options, string directory)
         {
             string root = Path.GetPathRoot(Path.GetFullPath(directory));
@@ -247,14 +275,18 @@ namespace OreNoYomeKoreanPatcher
             }
 
             long needed = 3 * GiB;
-            if (options.OutputIso || options.OutputGod)
+            if (options.OutputIso || (options.OutputGod && source.Kind == GameSourceKind.XexFolder))
             {
                 needed += 2 * GiB;
             }
 
             if (options.OutputGod)
             {
-                needed += 2 * GiB;
+                needed += 3 * GiB;
+                if (source.Kind != GameSourceKind.XexFolder)
+                {
+                    needed += 3 * GiB;   // GOD용 임시 이미지
+                }
             }
 
             if (source.Kind == GameSourceKind.God)

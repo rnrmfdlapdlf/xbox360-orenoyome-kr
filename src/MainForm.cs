@@ -127,7 +127,6 @@ namespace OreNoYomeKoreanPatcher
             bar.Controls.Add(brandTitle);
 
             XboxButton homePageButton = new XboxButton("배포 사이트", XboxButtonBadge.B, 13F);
-            homePageButton.Plain = true;
             homePageButton.Size = new Size(150, 40);
             homePageButton.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             homePageButton.Click += OnHomePageButtonClick;
@@ -320,7 +319,7 @@ namespace OreNoYomeKoreanPatcher
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
             panel.Controls.Add(layout);
 
-            patchButton = new XboxButton("한글 패치", XboxButtonBadge.A, 15F);
+            patchButton = new XboxButton("한글 패치", null, 15F);
             patchButton.Anchor = AnchorStyles.None;
             patchButton.Size = new Size(206, 64);
             patchButton.Enabled = false;
